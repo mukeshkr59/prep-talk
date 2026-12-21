@@ -422,7 +422,7 @@ function viewCal(){
 /* ---------- settings modal ---------- */
 function openSettings(){
   const s=S.settings;
-  $('#modal').innerHTML=`<div class="mo" data-a="closemodal"><div onclick="event.stopPropagation()">
+  $('#modal').innerHTML=`<div class="mo" data-a="closeback"><div>
   <h3>⚙️ Settings</h3>
   <div class="f"><span>Daily goal (minutes)</span><input class="inp num" type="number" min="15" max="1440" value="${s.goal}" data-f="set-goal"></div>
   <div class="f"><span>Marks per right answer</span><input class="inp num" type="number" step="0.25" min="0" value="${s.plus}" data-f="set-plus"></div>
@@ -472,6 +472,7 @@ const A={
   settings:openSettings,
   theme:()=>{const n={auto:'light',light:'dark',dark:'auto'}[themeMode()];applyTheme(n);render();toast({auto:'Theme: follow device',light:'Theme: light',dark:'Theme: dark'}[n])},
   closemodal:()=>{$('#modal').innerHTML=''; render()},
+  closeback:(t,e)=>{if(e&&e.target===t)A.closemodal()},
   fsubj:t=>{ui.form.subj=t.dataset.v;ui.form.sub=t.dataset.v==='gkgs'?(ui.form.sub||'Geography'):'';render()},
   fsub:t=>{ui.form.sub=t.dataset.v;render()},
   ftype:t=>{ui.form.type=t.dataset.v;render()},
