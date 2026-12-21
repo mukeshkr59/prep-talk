@@ -86,7 +86,7 @@ nav.tabs button.on{background:var(--pri2);color:var(--pri)}
 .q{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:12px;padding:8px 10px}
 .q.right{border-left-color:var(--ok);background:var(--okbg)}
 .q.wrong{border-left-color:var(--bad);background:var(--badbg)}
-.qn{width:34px;font-weight:800;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}
+.qn{width:46px;font-weight:800;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}
 .opts{display:flex;gap:8px;flex:1}
 .b{width:42px;height:42px;border-radius:50%;border:2px solid var(--mut);background:transparent;font-weight:800;font-size:15px;color:var(--mut);transition:.1s}
 .b:hover{border-color:var(--pri);color:var(--pri)}
@@ -212,7 +212,7 @@ function streak(){
 /* ---------- UI state ---------- */
 const ui={tab:'today',date:todayStr(),today:todayStr(),open:null,newSheet:false,
   form:{subj:'reasoning',sub:'',type:'Study',min:30,note:''},
-  ns:{name:'',subj:'reasoning',sub:'',count:25},
+  ns:{name:'',subj:'reasoning',sub:'',count:25,start:null},
   timer:null};
 
 /* ---------- toast ---------- */
@@ -297,7 +297,7 @@ function viewToday(){
 function sheetItem(sh){
   const s=shStats(sh),c=SUBJ[sh.subj]?SUBJ[sh.subj].color:'#999';
   return `<div class="sheetli" data-a="opensheet" data-v="${sh.id}"><span class="dot" style="background:${c};width:14px;height:14px"></span>
-  <div><b>${esc(sh.name)}</b><div class="mut" style="font-size:13px">${esc(subjName(sh.subj,sh.sub))} · ${s.total} Qs · ${s.att} tried${sh.secs?' · '+fmtClock(sh.secs):''}</div></div>
+  <div><b>${esc(sh.name)}</b><div class="mut" style="font-size:13px">${esc(subjName(sh.subj,sh.sub))} · Q${sh.start||1}–${(sh.start||1)+s.total-1} · ${s.att} tried${sh.secs?' · '+fmtClock(sh.secs):''}</div></div>
   <div class="acc">${s.att?pct(s.acc):'–'}<small>${fmtNum(s.score)} marks</small></div></div>`;
 }
 function viewOmr(){
@@ -316,14 +316,17 @@ function viewOmr(){
     <div class="lbl">Number of questions</div>
     <div class="row">${cnt.map(c=>chip('nscount',c,c,n.count===c)).join('')}
     <input class="inp num" type="number" min="1" max="300" value="${n.count}" data-f="nscustom" aria-label="Custom count"></div>
+    <div class="lbl">Start from question number</div>
+    <div class="row"><input class="inp num" type="number" min="1" value="${n.start==null?nextQ():n.start}" data-f="nsstart" aria-label="Start question number"><span class="mut">auto-continues from your last question (${nextQ()-1})</span></div>
     <div class="row" style="margin-top:16px"><button class="btn" data-a="createsheet">Create & start</button><button class="btn sec" data-a="cancelsheet">Cancel</button></div></div>`;
   }
   return h;
 }
 function qCls(q){return q.ok?'right':q.sel?'wrong':''}
-function qRow(q,i){
-  return `<div class="q ${qCls(q)}" data-row="${i}"><span class="qn">${i+1}</span>
-  <div class="opts">${[1,2,3,4].map(v=>`<button class="b${q.sel===v?' on':''}" data-a="opt" data-i="${i}" data-v="${v}" aria-label="Question ${i+1}, option ${v}">${v}</button>`).join('')}</div>
+function nextQ(){let m=0;for(const k in S.days)for(const x of (S.days[k].sheets||[]))m=Math.max(m,(x.start||1)+x.qs.length-1);return m+1}
+function qRow(q,i,sh){
+  return `<div class="q ${qCls(q)}" data-row="${i}"><span class="qn">${(sh.start||1)+i}</span>
+  <div class="opts">${[1,2,3,4].map(v=>`<button class="b${q.sel===v?' on':''}" data-a="opt" data-i="${i}" data-v="${v}" aria-label="Question ${(sh.start||1)+i}, option ${v}">${v}</button>`).join('')}</div>
   <label class="rt" title="Tick if your answer was right"><input type="checkbox" data-a="ok" data-i="${i}"${q.ok?' checked':''}><span class="bx"></span><em>Right</em></label></div>`;
 }
 function statsBar(sh){
@@ -336,10 +339,11 @@ function statsBar(sh){
 }
 function viewSheet(sh){
   return `<div class="row" style="margin-bottom:10px"><button class="btn sec sm" data-a="closesheet">← All sheets</button>
-  <input class="inp grow" style="max-width:260px" data-f="shname" value="${esc(sh.name)}" maxlength="50" aria-label="Sheet name"></div>
+  <input class="inp grow" style="max-width:260px" data-f="shname" value="${esc(sh.name)}" maxlength="50" aria-label="Sheet name">
+  <label class="mut" style="font-size:13px;display:flex;align-items:center;gap:6px">Starts at Q <input class="inp num" style="width:80px" type="number" min="1" data-f="shstart" value="${sh.start||1}"></label></div>
   <div class="sbar" id="sbar">${statsBar(sh)}</div>
   <p class="mut" style="margin:0 2px 10px;font-size:13px">Tap the option you marked. Tick <b>Right</b> after checking the answer. Marks: +${S.settings.plus} right, −${S.settings.minus} wrong.</p>
-  <div class="qs" id="qs">${sh.qs.map(qRow).join('')}</div>
+  <div class="qs" id="qs">${sh.qs.map((q,i)=>qRow(q,i,sh)).join('')}</div>
   <div class="row" style="margin:16px 0">
   <button class="btn sec" data-a="addq">+ 10 questions</button>
   <button class="btn sec" data-a="clearsheet">Clear answers</button>
@@ -482,7 +486,7 @@ const A={
   },
   delact:t=>{const D=getDay(ui.date);if(!D)return;D.acts=D.acts.filter(a=>a.id!==t.dataset.v);save();render()},
   gosheets:()=>{ui.tab='omr';render();scrollTo(0,0)},
-  newsheet:()=>{ui.newSheet=true;ui.ns.name='';render()},
+  newsheet:()=>{ui.newSheet=true;ui.ns.name='';ui.ns.start=null;render()},
   cancelsheet:()=>{ui.newSheet=false;render()},
   nssubj:t=>{ui.ns.subj=t.dataset.v;ui.ns.sub=t.dataset.v==='gkgs'?(ui.ns.sub||'Geography'):'';render()},
   nssub:t=>{ui.ns.sub=t.dataset.v;render()},
@@ -491,8 +495,8 @@ const A={
     const n=ui.ns,c=Math.round(+n.count);
     if(!(c>=1&&c<=300)){toast('Questions: 1 to 300');return}
     const D=getDay(ui.date,true);
-    const sh={id:uid(),name:n.name.trim()||'Sheet '+(D.sheets.length+1),subj:n.subj,sub:n.subj==='gkgs'?(n.sub||'Geography'):'',secs:0,ts:Date.now(),qs:Array.from({length:c},()=>({sel:0,ok:false}))};
-    D.sheets.push(sh);save();ui.open=sh.id;ui.newSheet=false;render();scrollTo(0,0);
+    const sh={id:uid(),name:n.name.trim()||'Sheet '+(D.sheets.length+1),subj:n.subj,sub:n.subj==='gkgs'?(n.sub||'Geography'):'',start:Math.max(1,Math.round(+(n.start==null?nextQ():n.start))||1),secs:0,ts:Date.now(),qs:Array.from({length:c},()=>({sel:0,ok:false}))};
+    D.sheets.push(sh);ui.ns.start=null;save();ui.open=sh.id;ui.newSheet=false;render();scrollTo(0,0);
   },
   opensheet:t=>{ui.date=ui.date;ui.open=t.dataset.v;ui.tab='omr';render();scrollTo(0,0)},
   closesheet:()=>{ui.open=null;render()},
@@ -547,6 +551,8 @@ document.addEventListener('input',e=>{
   else if(f==='note')ui.form.note=t.value;
   else if(f==='nsname')ui.ns.name=t.value;
   else if(f==='nscustom')ui.ns.count=t.value;
+  else if(f==='nsstart')ui.ns.start=t.value;
+  else if(f==='shstart'){const sh=curSheet();if(sh){sh.start=Math.max(1,Math.round(+t.value)||1);save();document.querySelectorAll('.qn').forEach((e,i)=>e.textContent=sh.start+i)}}
   else if(f==='daynote'){const D=getDay(ui.date,true);D.note=t.value;save()}
   else if(f==='shname'){const sh=curSheet();if(sh){sh.name=t.value;save()}}
 });
